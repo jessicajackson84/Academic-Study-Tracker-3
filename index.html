@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎓 Collegiate Performance Dashboard: WGPA & Achievement</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        // Override 'blue' to be our Primary Brand Color via CSS variables
+                        blue: {
+                            50: 'var(--primary-50)',
+                            100: 'var(--primary-100)',
+                            200: 'var(--primary-200)',
+                            300: 'var(--primary-300)',
+                            400: 'var(--primary-400)',
+                            500: 'var(--primary-500)',
+                            600: 'var(--primary-600)',
+                            700: 'var(--primary-700)',
+                            800: 'var(--primary-800)',
+                            900: 'var(--primary-900)',
+                            950: 'var(--primary-950)',
+                        },
+                        gold: {
+                            50: '#fbf8eb',
+                            100: '#f5eccd',
+                            200: '#ebd896',
+                            300: '#e0c05e',
+                            400: '#d4af37', // Metallic Gold
+                            500: '#b4941f',
+                            600: '#967813',
+                            700: '#785d0d',
+                            800: '#634b0f',
+                            900: '#543f11',
+                            950: '#2e2106',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Font: Inter & Merriweather -->
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Merriweather:wght@400;700;900&display=swap"
+        rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f5f2;
+            /* Cream/Paper background */
+        }
+
+        h1,
+        h2,
+        h3,
+        h4,
+        .serif {
+            font-family: 'Merriweather', serif;
+        }
+
+        .container {
+            max-width: 1000px;
+        }
+
+        /* Custom styles for the circular gauge */
+        .progress-ring__circle {
+            transition: stroke-dashoffset 0.35s;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+    </style>
+    <!-- Study Skills Logic (Standalone for Offline Support) -->
+    <script>
+        // --- STUDY SKILLS DATA & LOGIC ---
+        const STUDY_TIPS = {
+            'general': [
+                "Create a dedicated study space free from distractions (phone away!).",
+                "Use the Pomodoro Technique: 25 minutes focused study, 5 minutes break.",
+                "Review your notes within 24 hours of taking them to boost retention.",
+                "Teach the material to someone else (or a rubber duck) to test understanding.",
+                "Stay hydrated and get at least 8 hours of sleep before big exams."
+            ],
+            'mcq': [
+                "Read the question stem carefully *before* looking at the options.",
+                "Use the process of elimination to cross out obviously wrong answers.",
+                "Watch out for absolute words like 'always', 'never', 'all', or 'none'.",
+                "If you're stuck, skip it and come back later to avoid wasting time.",
+                "Trust your first instinct unless you find clear evidence to change it."
+            ],
+            'essay': [
+                "Outline your main arguments and evidence before writing a single sentence.",
+                "Focus on a strong, clear thesis statement in your introduction.",
+                "Use the 'PEEL' method for paragraphs: Point, Evidence, Explanation, Link.",
+                "Proofread for clarity and flow, not just spelling errors.",
+                "Ensure every paragraph directly supports your thesis."
+            ],
+            'math': [
+                "Practice solving problems, don't just read the textbook examples.",
+                "Show all your work, even for simple steps, to catch errors.",
+                "Draw diagrams or graphs to visualize the problem whenever possible.",
+                "Review formulas and theorems before the test so they are fresh.",
+                "Check your final answer: Does it make sense in the context of the problem?"
+            ],
+            'research': [
+                "Start with a broad topic and narrow it down to a specific question.",
+                "Use credible sources (academic journals, .edu, .gov sites).",
+                "Keep track of your citations as you go to avoid a panic later.",
+                "Break the project into smaller milestones (outline, draft, edit).",
+                "Use a citation manager or app to organize your bibliography."
+            ],
+            'language': [
+                "Practice vocabulary with flashcards (Anki or Quizlet) using spaced repetition.",
+                "Immerse yourself: Watch movies or listen to music in the target language.",
+                "Speak aloud, even if you're alone, to practice pronunciation.",
+                "Label items in your room with their foreign language names.",
+                "Don't fear mistakes; they are a crucial part of learning a new language."
+            ],
+            'science': [
+                "Understand the 'why' and 'how' of processes, not just the definitions.",
+                "Use flowcharts to map out biological or chemical processes.",
+                "For labs: Read the procedure *before* class and understand the hypothesis.",
+                "Practice converting units and using scientific notation.",
+                "Connect concepts to real-world examples to make them stick."
+            ],
+            'history': [
+                "Create timelines to visualize the sequence of events and cause-and-effect.",
+                "Focus on the 'Big Picture' themes (e.g., revolution, economic shifts).",
+                "Compare and contrast different time periods or civilizations.",
+                "Use mnemonics to remember key dates and names.",
+                "Read primary source documents to understand the perspective of the time."
+            ],
+            'group': [
+                "Establish clear roles and deadlines for every member at the start.",
+                "Use a shared document (Google Docs) for real-time collaboration.",
+                "Schedule regular check-ins to ensure everyone is on track.",
+                "Be respectful of different working styles but firm on deadlines.",
+                "Divide work equitably, not just equally."
+            ],
+            'anxiety': [
+                "Practice deep breathing exercises (4-7-8 method) to calm nerves.",
+                "Visualize yourself succeeding and taking the test calmly.",
+                "Arrive early to the exam location to settle in without rushing.",
+                "Focus on one question at a time; don't think about the whole test.",
+                "Remember: One test grade does not define your worth or future."
+            ]
+        };
+
+        window.renderStudyTips = () => {
+            console.log("renderStudyTips called");
+            const categoryEl = document.getElementById('studySkillsInput');
+            const tipsContainer = document.getElementById('study-tips-list');
+
+            if (!categoryEl || !tipsContainer) {
+                console.error("Elements not found:", { categoryEl, tipsContainer });
+                return;
+            }
+
+            const category = categoryEl.value;
+            console.log("Selected category:", category);
+
+            const tips = STUDY_TIPS[category] || STUDY_TIPS['general'];
+            console.log("Tips found:", tips);
+
+            if (!tips) {
+                console.error("No tips found for category:", category);
+                tipsContainer.innerHTML = '<li class="text-red-500">No tips available.</li>';
+                return;
+            }
+
+            tipsContainer.innerHTML = tips.map(tip => `
+                <li class="flex items-start">
+                    <svg class="w-5 h-5 text-blue-500 mr-2 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <span class="text-gray-700 text-sm">${tip}</span>
+                </li>
+            `).join('');
+        };
+
+        // Initial render on load
+        window.addEventListener('DOMContentLoaded', () => {
+            if (window.renderStudyTips) window.renderStudyTips();
+        });
+    </script>
+
+    <!-- Firebase Imports -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, onSnapshot, setDoc, updateDoc, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Set Firebase logging level (optional, but good for debugging)
+        setLogLevel('Debug');
+
+        // --- CONSTANTS & CONFIG ---
+        const ACHIEVEMENT_GOAL = 1000; // Goal for the Achievement Gauge
+        const DEFAULT_OVERALL_GPA_GOAL = 4.0;
+        const DEFAULT_WEEKLY_STUDY_GOAL = 10.0;
+
+        // --- FIREBASE GLOBALS (Provided by Canvas Environment) ---
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-collegiate-app';
+
+        let app, db, auth;
+        let userId = null; // Will be set after authentication
+        let isAuthReady = false;
+        let isLocalMode = false; // Fallback mode flag
+
+        // --- LOCAL STATE (Syncs with Firestore) ---
+        let classes = [];
+        let assignments = [];
+        let studyLog = [];
+        let achievementTransactions = [];
+        let overallGpaGoal = DEFAULT_OVERALL_GPA_GOAL;
+        let weeklyStudyGoal = DEFAULT_WEEKLY_STUDY_GOAL;
+        let totalAchievementPoints = 0; // Collective, shared point total
+
+        // Personalization State
+        let studentName = "";
+        let themeColor = "collegiate"; // Default theme updated
+
+        // --- Firestore Collection/Document Keys ---
+        const PRIVATE_COLLECTION_ID = 'private_data';
+        const PRIVATE_DATA_DOC_ID = 'user_profile';
+        const PUBLIC_COLLECTION_ID = 'achievement_data';
+        const ACHIEVEMENT_POINTS_DOC_ID = 'collegiate_house_total';
+        const HOUSE_ID = 'collegiate';
+
+        // --- FIREBASE PATHS (FIXED to ensure even number of segments) ---
+        // Private Path (6 segments): artifacts/{appId}/users/{userId}/private_data/user_profile
+        const getUserDocRef = (uid) => doc(db, `artifacts/${appId}/users/${uid}/${PRIVATE_COLLECTION_ID}`, PRIVATE_DATA_DOC_ID);
+
+        // Public Path (6 segments): artifacts/{appId}/public/data/achievement_data/collegiate_house_total
+        // This ensures the path has 5 collection segments and 1 document segment = 6 total (even number)
+        const getAchievementDocRef = () => doc(db, `artifacts/${appId}/public/data/${PUBLIC_COLLECTION_ID}`, ACHIEVEMENT_POINTS_DOC_ID);
+
+
+        // --- HELPERS ---
+        const generateUniqueId = () => crypto.randomUUID();
+        const getStartOfWeek = (date = new Date()) => {
+            const d = new Date(date);
+            const day = d.getDay(); // 0 is Sunday, 6 is Saturday
+            const diff = d.getDate() - day;
+            d.setDate(diff);
+            d.setHours(0, 0, 0, 0);
+            return d;
+        };
+        const getFormattedDate = (isoString) => {
+            const date = new Date(isoString);
+            return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        };
+
+
+        // --- FIREBASE INITIALIZATION AND AUTH ---
+        window.initApp = () => {
+            // Check if Firebase config is missing or empty
+            if (!firebaseConfig || Object.keys(firebaseConfig).length === 0) {
+                console.warn("No Firebase config found. Switching to Local Storage Mode.");
+                enableLocalStorageMode();
+                return;
+            }
+
+            try {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                // 1. Listen for Auth State Changes
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        userId = user.uid;
+                    } else if (initialAuthToken) {
+                        await signInWithCustomToken(auth, initialAuthToken);
+                        return; // Wait for the onAuthStateChanged callback to fire again with the user
+                    } else {
+                        const anonUser = await signInAnonymously(auth);
+                        userId = anonUser.user.uid;
+                    }
+
+                    isAuthReady = true;
+                    document.getElementById('user-id-display').textContent = userId;
+
+                    // 2. Once authenticated, set up listeners for all data streams
+                    setupDataListeners();
+                });
+
+            } catch (error) {
+                console.error("Error initializing Firebase:", error);
+                // Fallback to Local Storage Mode
+                console.warn("Firebase init failed. Switching to Local Storage Mode.");
+                enableLocalStorageMode();
+            }
+        }
+
+        // --- LOCAL STORAGE MODE ---
+        function enableLocalStorageMode() {
+            isLocalMode = true;
+            isAuthReady = true;
+            userId = 'local-student'; // Default ID for local mode
+
+            document.getElementById('user-id-display').textContent = "Local Mode (Offline)";
+            document.getElementById('gpa-status').textContent = 'Running in Local Mode. Data saved to browser.';
+            document.getElementById('gpa-status').className = 'mt-2 text-sm font-bold p-1 rounded bg-blue-100 text-blue-700';
+
+            setupDataListeners();
+        }
+
+        // --- FIREBASE DATA LISTENERS (Called after successful auth) ---
+        function setupDataListeners() {
+            if (!isAuthReady || !userId) return;
+
+            // LOCAL MODE HANDLER
+            if (isLocalMode) {
+                // Load Private Data
+                const localData = localStorage.getItem(`academia_plus_${userId}_private`);
+                if (localData) {
+                    const data = JSON.parse(localData);
+                    classes = data.classes || [];
+                    assignments = data.assignments || [];
+                    studyLog = data.studyLog || [];
+                    achievementTransactions = data.achievementTransactions || [];
+                    overallGpaGoal = data.overallGpaGoal || DEFAULT_OVERALL_GPA_GOAL;
+                    weeklyStudyGoal = data.weeklyStudyGoal || DEFAULT_WEEKLY_STUDY_GOAL;
+                    studentName = data.studentName || "";
+                    themeColor = data.themeColor || "blue";
+                } else {
+                    savePrivateData(); // Initialize defaults
+                }
+
+                // Load Public Data (Simulated for Local Mode)
+                const localPublicData = localStorage.getItem(`academia_plus_public_achievements`);
+                if (localPublicData) {
+                    const data = JSON.parse(localPublicData);
+                    totalAchievementPoints = data.points || 0;
+                } else {
+                    totalAchievementPoints = 0;
+                    localStorage.setItem(`academia_plus_public_achievements`, JSON.stringify({ points: 0 }));
+                }
+
+                applyTheme(themeColor);
+                renderAchievementGauge();
+                setupRenderAndCalculations();
+                return;
+            }
+
+            // FIREBASE MODE HANDLER
+            // A. Listen for Private User Data (Classes, Assignments, Goals)
+            onSnapshot(getUserDocRef(userId), (docSnap) => {
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+
+                    classes = data.classes || [];
+                    assignments = data.assignments || [];
+                    studyLog = data.studyLog || [];
+                    achievementTransactions = data.achievementTransactions || data.housePointsTransactions || []; // Handle old field name
+                    overallGpaGoal = data.overallGpaGoal || DEFAULT_OVERALL_GPA_GOAL;
+                    weeklyStudyGoal = data.weeklyStudyGoal || DEFAULT_WEEKLY_STUDY_GOAL;
+
+                    // Load Personalization
+                    studentName = data.studentName || "";
+                    themeColor = data.themeColor || "blue";
+
+                    // Apply Theme immediately
+                    applyTheme(themeColor);
+                } else {
+                    // Document doesn't exist, initialize it
+                    savePrivateData();
+                    applyTheme('blue');
+                }
+                // Always re-render/recalculate when private data changes
+                setupRenderAndCalculations();
+            }, (error) => {
+                console.error("Error fetching private data:", error);
+            });
+
+            // B. Listen for Public Achievement Points Total
+            onSnapshot(getAchievementDocRef(), (docSnap) => {
+                if (docSnap.exists()) {
+                    const data = docSnap.data();
+                    totalAchievementPoints = data[HOUSE_ID]?.points || 0;
+                } else {
+                    // Initialize public points document if it doesn't exist
+                    setDoc(getAchievementDocRef(), { [HOUSE_ID]: { points: 0 } }, { merge: true });
+                    totalAchievementPoints = 0;
+                }
+                renderAchievementGauge();
+                // This listener only updates the total point display, not the internal logic
+            }, (error) => {
+                console.error("Error fetching public achievement points:", error);
+            });
+        }
+
+        // --- DATA SAVING (TO FIREBASE OR LOCAL) ---
+        const savePrivateData = async () => {
+            if (!isAuthReady || !userId) return;
+
+            const dataToSave = {
+                classes,
+                assignments,
+                studyLog,
+                achievementTransactions,
+                overallGpaGoal: parseFloat(overallGpaGoal.toFixed(2)),
+                weeklyStudyGoal: parseFloat(weeklyStudyGoal.toFixed(1)),
+                studentName: studentName,
+                themeColor: themeColor
+            };
+
+            if (isLocalMode) {
+                try {
+                    localStorage.setItem(`academia_plus_${userId}_private`, JSON.stringify(dataToSave));
+                    // Local mode doesn't have onSnapshot, so we might need to trigger re-renders manually if called from outside setupRenderAndCalculations
+                    // But usually savePrivateData is called by actions that then update UI or are followed by UI updates.
+                    // For consistency with Firebase (where UI updates on snapshot), we'll call setupRenderAndCalculations() after saving to simulate the snapshot update.
+                    // EXCEPTION: If called from updateAchievementPoints, that function might also save public data.
+                    // Let's decouple.
+                    // We will manually call setupRenderAndCalculations() in the action handlers for Local Mode?
+                    // Or just call it here?
+                    // Let's call it here, but guard against loops if needed. 
+                    // Actually, checkAndAwardWeeklyPoints checks if already awarded. So it won't award again. Safe.
+
+                    setupRenderAndCalculations();
+
+                } catch (e) {
+                    console.error("Local Storage Error:", e);
+                    alertModal("Error saving to Local Storage", 'error');
+                }
+                return;
+            }
+
+            const docRef = getUserDocRef(userId);
+
+            try {
+                await setDoc(docRef, dataToSave, { merge: true });
+                // Note: The UI updates via the onSnapshot listener, not here.
+            } catch (error) {
+                console.error("Error saving private data:", error);
+                document.getElementById('gpa-status').textContent = 'Error saving data. Check console.';
+            }
+        };
+
+        // --- PUBLIC ACHIEVEMENT POINT UPDATE (Transactional logic) ---
+        const updateAchievementPoints = async (delta, type, description, sourceId = null) => {
+            if (!isAuthReady || !userId) return;
+
+            // 1. Add Transaction to User's Private Log
+            const newTransaction = {
+                id: generateUniqueId(),
+                points: delta,
+                type: type,
+                description: description,
+                timestamp: new Date().toISOString(),
+                sourceId: sourceId
+            };
+            achievementTransactions.push(newTransaction);
+            await savePrivateData(); // Save the new transaction log (and trigger render in local mode)
+
+            // 2. Update the Collective Public Point Total
+            const newTotalPoints = Math.max(0, totalAchievementPoints + delta);
+
+            if (isLocalMode) {
+                totalAchievementPoints = newTotalPoints;
+                localStorage.setItem(`academia_plus_public_achievements`, JSON.stringify({ points: newTotalPoints }));
+                renderAchievementGauge();
+                return;
+            }
+
+            const docRef = getAchievementDocRef();
+
+            try {
+                await setDoc(docRef, {
+                    [HOUSE_ID]: { points: newTotalPoints }
+                }, { merge: true });
+
+                // The onSnapshot listener handles rendering the new total in the gauge.
+            } catch (error) {
+                console.error("Error updating public achievement points:", error);
+            }
+        };
+
+        // --- CORE APPLICATION FLOW ---
+        const setupRenderAndCalculations = () => {
+            // Display the loaded goals in the input fields
+            document.getElementById('overallGpaGoalInput').value = overallGpaGoal.toFixed(2);
+            document.getElementById('weeklyStudyGoalInput').value = weeklyStudyGoal.toFixed(1);
+
+            checkAndAwardWeeklyPoints();
+
+            renderClasses();
+            calculateGPA();
+            updateClassDropdowns();
+            renderAssignments();
+            renderStudyTracker();
+            renderAchievementLog();
+            updateHeader(); // Update name display
+
+            renderAchievementLog();
+            updateHeader(); // Update name display
+
+            // Initialize Study Tips
+            if (window.renderStudyTips) window.renderStudyTips();
+
+            // The Gauge is rendered by its own listener: renderAchievementGauge();
+        };
+
+        // --- THEME & PERSONALIZATION LOGIC ---
+        const THEMES = {
+            'collegiate': { // Oxford Blue & Metallic Gold
+                50: '#f0f4f8', 100: '#d9e2ec', 200: '#bcccdc', 300: '#9fb3c8',
+                400: '#829ab1', 500: '#627d98', 600: '#486581', 700: '#334e68',
+                800: '#243b53', 900: '#102a43', 950: '#002147' // Oxford Blue
+            },
+            'blue': { // Classic Blue
+                50: '#eff6ff', 100: '#dbeafe', 200: '#bfdbfe', 300: '#93c5fd',
+                400: '#60a5fa', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8',
+                800: '#1e40af', 900: '#1e3a8a', 950: '#172554'
+            },
+            'purple': { // Tailwind Purple
+                50: '#faf5ff', 100: '#f3e8ff', 200: '#e9d5ff', 300: '#d8b4fe',
+                400: '#c084fc', 500: '#a855f7', 600: '#9333ea', 700: '#7e22ce',
+                800: '#6b21a8', 900: '#581c87', 950: '#3b0764'
+            },
+            'emerald': { // Tailwind Emerald
+                50: '#ecfdf5', 100: '#d1fae5', 200: '#a7f3d0', 300: '#6ee7b7',
+                400: '#34d399', 500: '#10b981', 600: '#059669', 700: '#047857',
+                800: '#065f46', 900: '#064e3b', 950: '#022c22'
+            },
+            'rose': { // Tailwind Rose
+                50: '#fff1f2', 100: '#ffe4e6', 200: '#fecdd3', 300: '#fda4af',
+                400: '#fb7185', 500: '#f43f5e', 600: '#e11d48', 700: '#be123c',
+                800: '#9f1239', 900: '#881337', 950: '#4c0519'
+            },
+            'amber': { // Tailwind Amber
+                50: '#fffbeb', 100: '#fef3c7', 200: '#fde68a', 300: '#fcd34d',
+                400: '#fbbf24', 500: '#f59e0b', 600: '#d97706', 700: '#b45309',
+                800: '#92400e', 900: '#78350f', 950: '#451a03'
+            }
+        };
+
+        const applyTheme = (colorName) => {
+            const palette = THEMES[colorName] || THEMES['blue'];
+            const root = document.documentElement;
+
+            Object.keys(palette).forEach(shade => {
+                root.style.setProperty(`--primary-${shade}`, palette[shade]);
+            });
+
+            // Update local state if called directly (not from snapshot)
+            if (themeColor !== colorName) {
+                themeColor = colorName;
+            }
+        };
+
+
+
+        const updateHeader = () => {
+            const titleEl = document.getElementById('header-title-text');
+            if (studentName && studentName.trim() !== "") {
+                titleEl.textContent = `${studentName}'s Admissions Tracker`;
+            } else {
+                titleEl.textContent = "Collegiate Admissions Tracker";
+            }
+        };
+
+        // --- GPA CALCULATION LOGIC (Updated to remove Honors weighting) ---
+        const getGpaPoints = (gradePercent, level) => {
+            let points = 0;
+            // Base GPA Calculation (Unweighted)
+            // A+ (99-100) and A (93-98) both receive 4.0 points
+            if (gradePercent >= 93) points = 4.0;
+            else if (gradePercent >= 90) points = 3.7; // A-
+            else if (gradePercent >= 87) points = 3.3; // B+
+            else if (gradePercent >= 83) points = 3.0; // B
+            else if (gradePercent >= 80) points = 2.7; // B-
+            else if (gradePercent >= 77) points = 2.3; // C+
+            else if (gradePercent >= 73) points = 2.0; // C
+            else if (gradePercent >= 70) points = 1.7; // C-
+            else if (gradePercent >= 67) points = 1.3; // D+
+            else if (gradePercent >= 65) points = 1.0; // D
+            else points = 0.0; // F
+
+            // Apply weighting: +1.0 for Advanced (AP/IB) classes only.
+            if (level === 'AP/IB') points += 1.0; // Weighted class (AP/IB)
+
+            // Maximum quality points is 5.0 (for a weighted A+)
+            return Math.min(5.0, points);
+        };
+
+        const calculateGPA = () => {
+            const currentGpaEl = document.getElementById('gpa-display-current');
+            const goalGpaEl = document.getElementById('gpa-display-goal');
+            const gpaStatusEl = document.getElementById('gpa-status');
+
+            goalGpaEl.textContent = overallGpaGoal.toFixed(2);
+
+            if (classes.length === 0) {
+                currentGpaEl.textContent = 'N/A';
+                gpaStatusEl.textContent = 'Register courses to calculate your Weighted GPA.';
+                gpaStatusEl.className = 'mt-2 text-sm font-bold p-1 rounded bg-gray-100 text-gray-700';
+                return;
+            }
+
+            let totalCurrentQualityPoints = 0;
+            let totalCredits = 0;
+
+            classes.forEach(cls => {
+                const currentPoints = getGpaPoints(cls.currentGrade, cls.classLevel);
+                const credit = parseFloat(cls.creditWeight || 1.0);
+
+                totalCurrentQualityPoints += (currentPoints * credit);
+                totalCredits += credit;
+            });
+
+            const currentGpa = totalCredits > 0 ? (totalCurrentQualityPoints / totalCredits) : 0;
+
+            currentGpaEl.textContent = currentGpa.toFixed(2);
+
+            if (currentGpa >= overallGpaGoal) {
+                gpaStatusEl.className = 'mt-2 text-sm font-bold p-1 rounded bg-green-100 text-green-700';
+                gpaStatusEl.textContent = 'Outstanding! WGPA Goal Achieved! 🌟';
+            } else {
+                const difference = (overallGpaGoal - currentGpa).toFixed(2);
+                gpaStatusEl.className = 'mt-2 text-sm font-bold p-1 rounded bg-red-100 text-red-700';
+                gpaStatusEl.textContent = `Need to raise WGPA by ${difference} to reach target.`;
+            }
+        };
+
+        // --- WEEKLY POINTS AWARD LOGIC (UPDATED) ---
+        const checkAndAwardWeeklyPoints = () => {
+            const startOfWeek = getStartOfWeek();
+            const startOfWeekISO = startOfWeek.toISOString().split('T')[0]; // YYYY-MM-DD
+
+            const weeklyStudyAchievementId = `WEEKLY_STUDY_${startOfWeekISO}_AWARD`;
+
+            // Check if points for this week have already been awarded
+            const alreadyAwarded = achievementTransactions.some(t =>
+                t.sourceId === weeklyStudyAchievementId && t.points > 0
+            );
+
+            if (alreadyAwarded) {
+                // If awarded, we don't need to proceed
+                return;
+            }
+
+            // Calculate total study time for the current week
+            const thisWeekStudyHours = studyLog.filter(log => {
+                const logDate = new Date(log.date);
+                return logDate >= startOfWeek;
+            }).reduce((sum, log) => sum + parseFloat(log.hours), 0);
+
+            // Check if the goal is met
+            if (thisWeekStudyHours >= weeklyStudyGoal) {
+                // Award points only if the goal is met and points haven't been awarded this week
+                updateAchievementPoints(
+                    50,
+                    'Weekly Goal',
+                    `Met weekly study goal of ${weeklyStudyGoal} hours (studied: ${thisWeekStudyHours.toFixed(1)}h).`,
+                    weeklyStudyAchievementId // Use unique ID to prevent re-awarding
+                );
+            }
+        };
+
+        // --- RENDERING FUNCTIONS ---
+
+        // Renders the main gauge for the total achievement points
+        const renderAchievementGauge = () => {
+            const gaugeEl = document.getElementById('achievement-gauge');
+            const pointsEl = document.getElementById('achievement-points-current');
+            const goalEl = document.getElementById('achievement-points-goal');
+            const progressEl = document.getElementById('achievement-progress-bar');
+            const progressRingEl = document.getElementById('achievement-ring-progress');
+
+            pointsEl.textContent = totalAchievementPoints;
+            goalEl.textContent = ACHIEVEMENT_GOAL;
+
+            const percentage = Math.min(100, (totalAchievementPoints / ACHIEVEMENT_GOAL) * 100);
+
+            // Linear Progress Bar (bottom of the gauge card)
+            progressEl.style.width = `${percentage}%`;
+
+            // Circular Progress Ring (SVG)
+            // Circumference of the ring is 2 * pi * 40 (r=40) = 251.327
+            const circumference = 251.327;
+            const offset = circumference - (percentage / 100) * circumference;
+            progressRingEl.style.strokeDashoffset = offset;
+
+            // Color based on progress
+            let ringColor = 'stroke-red-500';
+            if (percentage >= 50) ringColor = 'stroke-yellow-500';
+            if (percentage >= 75) ringColor = 'stroke-green-500';
+            if (percentage >= 100) ringColor = 'stroke-blue-500';
+
+            // Reset and apply color
+            progressRingEl.className.baseVal = 'transition-all duration-700 ease-out';
+            progressRingEl.className.baseVal += ` ${ringColor}`;
+
+            // Show badge if goal is met
+            const badgeEl = document.getElementById('achievement-goal-badge');
+            if (totalAchievementPoints >= ACHIEVEMENT_GOAL) {
+                badgeEl.classList.remove('hidden');
+            } else {
+                badgeEl.classList.add('hidden');
+            }
+        };
+
+        // Renders the list of classes
+        const renderClasses = () => {
+            const container = document.getElementById('classes-container');
+            container.innerHTML = '';
+
+            if (classes.length === 0) {
+                container.innerHTML = `<p class="text-gray-500 italic p-4">No classes registered yet. Add a class above!</p>`;
+                return;
+            }
+
+            classes.sort((a, b) => a.className.localeCompare(b.className));
+
+            classes.forEach(cls => {
+                const currentPoints = getGpaPoints(cls.currentGrade, cls.classLevel).toFixed(2);
+                const maxPoints = getGpaPoints(100, cls.classLevel).toFixed(2);
+
+                // Goal Logic
+                const goalGrade = cls.goalGrade || 90; // Default to 90 if not set
+                const isMeetingGoal = cls.currentGrade >= goalGrade;
+
+                // Progress Color based on Goal
+                const progressColor = isMeetingGoal ? 'bg-emerald-100 text-emerald-700 border-emerald-200' :
+                    cls.currentGrade >= 70 ? 'bg-yellow-50 text-yellow-700 border-yellow-200' :
+                        'bg-red-50 text-red-700 border-red-200';
+
+                // Status Badge
+                const statusBadge = isMeetingGoal
+                    ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-200 text-emerald-800">On Track</span>`
+                    : `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-red-100 text-red-800">Needs Improvement</span>`;
+
+                const progressWidth = Math.min(100, cls.currentGrade);
+
+                const classEl = document.createElement('div');
+                classEl.className = `p-5 rounded-xl shadow-md hover:shadow-lg border-l-4 ${progressColor} transition-all duration-300 bg-white group`;
+                classEl.innerHTML = `
+                    <div class="flex justify-between items-center mb-2">
+                        <h4 class="font-bold text-lg text-gray-900">${cls.className} 
+                            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 border border-gray-200 ml-2">${cls.classLevel}</span>
+                            ${statusBadge}
+                        </h4>
+                        <button onclick="removeClass('${cls.id}')" class="text-gray-400 hover:text-red-600 transition duration-150">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3"></path></svg>
+                        </button>
+                    </div>
+                    
+                    <div class="flex justify-between items-end mb-1">
+                        <p class="text-sm text-gray-600">Current: <span class="font-black text-xl ${isMeetingGoal ? 'text-emerald-700' : 'text-red-600'}">${cls.currentGrade}%</span></p>
+                        <p class="text-xs font-bold text-gray-400 uppercase tracking-wide">Goal: ${goalGrade}%</p>
+                    </div>
+                    
+                    <div class="w-full bg-gray-200 rounded-full h-2 mb-2">
+                        <div class="h-2 rounded-full ${isMeetingGoal ? 'bg-emerald-500' : 'bg-red-500'}" style="width: ${progressWidth}%"></div>
+                    </div>
+
+                    <div class="text-xs font-medium text-gray-500 flex justify-between">
+                        <span>Credits: ${cls.creditWeight}</span>
+                        <span>Quality Pts: ${currentPoints} / ${maxPoints}</span>
+                    </div>
+                `;
+                container.appendChild(classEl);
+            });
+        };
+
+        // Renders the list of assignments
+        const renderAssignments = () => {
+            const container = document.getElementById('assignments-container');
+            container.innerHTML = '';
+
+            if (assignments.length === 0) {
+                container.innerHTML = `<p class="text-gray-500 italic p-4">You're all caught up! No assignments due.</p>`;
+                return;
+            }
+
+            // Sort by due date (closest first)
+            assignments.sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate));
+
+            assignments.forEach(assign => {
+                const isCompleted = assign.completed;
+                const statusBg = isCompleted ? 'bg-green-100 border-green-300' : 'bg-white border-gray-200';
+                const statusText = isCompleted ? 'text-green-700 line-through' : 'text-gray-800';
+                const buttonStyle = isCompleted ? 'bg-gray-400 hover:bg-gray-500' : 'bg-blue-600 hover:bg-blue-700';
+                const buttonText = isCompleted ? 'Undo' : 'Complete';
+
+                const assignEl = document.createElement('div');
+                assignEl.className = `p-4 rounded-xl shadow-md ${statusBg} transition duration-150 mb-3`;
+                assignEl.innerHTML = `
+                    <div class="flex items-start justify-between">
+                        <div class="flex-1 min-w-0">
+                            <h4 class="font-semibold text-lg ${statusText}">${assign.name}</h4>
+                            <p class="text-sm text-gray-500 truncate mt-0.5">
+                                <span class="font-medium text-gray-700">${assign.className}</span> 
+                                - Due: ${getFormattedDate(assign.dueDate)}
+                            </p>
+                            <p class="text-xs italic text-gray-400 mt-1">${assign.details || 'No details provided.'}</p>
+                        </div>
+                        <div class="flex-shrink-0 ml-4 space-y-2 flex flex-col items-end">
+                            <button onclick="toggleAssignmentCompleted('${assign.id}')" 
+                                    class="text-white text-xs font-bold py-1.5 px-3 rounded-full ${buttonStyle} transition duration-150 shadow-md">
+                                ${buttonText}
+                            </button>
+                            <button onclick="removeAssignment('${assign.id}')" 
+                                    class="text-red-500 hover:text-red-700 text-xs transition duration-150 p-1">
+                                Remove
+                            </button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(assignEl);
+            });
+        };
+
+        // Renders the weekly study time tracker
+        const renderStudyTracker = () => {
+            const container = document.getElementById('study-log-container');
+            const totalHoursEl = document.getElementById('weekly-study-hours');
+            const goalEl = document.getElementById('weekly-study-goal');
+            const progressEl = document.getElementById('study-progress-bar');
+
+            // 1. Calculations
+            const startOfWeek = getStartOfWeek();
+
+            const thisWeekStudyHours = studyLog.filter(log => {
+                const logDate = new Date(log.date);
+                return logDate >= startOfWeek;
+            }).reduce((sum, log) => sum + parseFloat(log.hours), 0);
+
+            // 2. Update Goals/Totals
+            goalEl.textContent = weeklyStudyGoal.toFixed(1);
+            totalHoursEl.textContent = thisWeekStudyHours.toFixed(1);
+
+            const percentage = Math.min(100, (thisWeekStudyHours / weeklyStudyGoal) * 100);
+
+            // 3. Update Progress Bar
+            progressEl.style.width = `${percentage}%`;
+            progressEl.className = progressEl.className.split(' ').filter(c => !c.startsWith('bg-')).join(' ');
+            if (percentage < 50) progressEl.classList.add('bg-red-500');
+            else if (percentage < 100) progressEl.classList.add('bg-yellow-500');
+            else progressEl.classList.add('bg-green-500');
+
+            // 4. Render Log Details
+            container.innerHTML = '';
+
+            if (studyLog.length === 0) {
+                container.innerHTML = `<p class="text-gray-500 italic p-4 text-sm">Start logging your study time!</p>`;
+                return;
+            }
+
+            // Group logs by date and sort descending
+            const dailyHours = studyLog.reduce((acc, log) => {
+                const dateKey = log.date.split('T')[0];
+                if (!acc[dateKey]) acc[dateKey] = 0;
+                acc[dateKey] += parseFloat(log.hours);
+                return acc;
+            }, {});
+
+            const sortedDates = Object.keys(dailyHours).sort().reverse();
+
+            sortedDates.forEach(dateKey => {
+                const hours = dailyHours[dateKey];
+                const dateEl = document.createElement('div');
+                dateEl.className = 'flex justify-between items-center py-2 border-b border-gray-100 last:border-b-0';
+                dateEl.innerHTML = `
+                    <span class="text-sm font-medium text-gray-700">${getFormattedDate(dateKey)}</span>
+                    <span class="text-sm font-semibold text-blue-600">${hours.toFixed(1)} hours</span>
+                `;
+                container.appendChild(dateEl);
+            });
+        };
+
+        // Renders the log of achievement point transactions
+        const renderAchievementLog = () => {
+            const container = document.getElementById('achievement-log-container');
+            container.innerHTML = '';
+
+            if (achievementTransactions.length === 0) {
+                container.innerHTML = `<p class="text-gray-500 italic p-4 text-sm">No achievement transactions yet.</p>`;
+                return;
+            }
+
+            // Sort by timestamp descending
+            achievementTransactions.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+            achievementTransactions.slice(0, 10).forEach(transaction => { // Show last 10
+                const isGain = transaction.points > 0;
+                const sign = isGain ? '+' : '';
+                const colorClass = isGain ? 'text-green-600' : 'text-red-600';
+
+                const logEl = document.createElement('div');
+                logEl.className = 'flex justify-between items-center py-2 border-b border-gray-100 last:border-b-0';
+                logEl.innerHTML = `
+                    <div class="flex-1 min-w-0">
+                        <span class="text-sm font-medium text-gray-700 block truncate">${transaction.description}</span>
+                        <span class="text-xs text-gray-400 block">${getFormattedDate(transaction.timestamp)}</span>
+                    </div>
+                    <span class="text-lg font-extrabold ${colorClass}">${sign}${transaction.points}</span>
+                `;
+                container.appendChild(logEl);
+            });
+        };
+
+
+        // Utility to populate class dropdowns (used in Assignment and Study Log forms)
+        const updateClassDropdowns = () => {
+            const dropdowns = document.querySelectorAll('.class-dropdown');
+
+            dropdowns.forEach(dropdown => {
+                const selectedValue = dropdown.value; // Preserve selected value if any
+                dropdown.innerHTML = '<option value="">(Optional) Select Class</option>';
+
+                classes.forEach(cls => {
+                    const option = document.createElement('option');
+                    option.value = cls.className;
+                    option.textContent = cls.className;
+                    if (cls.className === selectedValue) {
+                        option.selected = true;
+                    }
+                    dropdown.appendChild(option);
+                });
+            });
+        };
+
+
+        // --- EVENT HANDLERS (CRUD & State Updates) ---
+
+        // Settings & Personalization
+        window.openSettings = () => {
+            document.getElementById('settings-modal').classList.remove('hidden');
+            document.getElementById('settingsNameInput').value = studentName;
+            document.getElementById('settingsThemeInput').value = themeColor;
+        };
+
+        window.closeSettings = () => {
+            document.getElementById('settings-modal').classList.add('hidden');
+        };
+
+        window.openPointsInfo = () => {
+            document.getElementById('points-info-modal').classList.remove('hidden');
+        };
+
+        window.closePointsInfo = () => {
+            document.getElementById('points-info-modal').classList.add('hidden');
+        };
+
+        window.saveSettings = () => {
+            const newName = document.getElementById('settingsNameInput').value.trim();
+            const newTheme = document.getElementById('settingsThemeInput').value;
+
+            studentName = newName;
+            themeColor = newTheme;
+
+            savePrivateData();
+            applyTheme(newTheme);
+            updateHeader();
+
+            closeSettings();
+            alertModal("Settings saved!", 'success');
+        };
+
+        // Goal Setting Handler
+        window.setGoals = () => {
+            const newGpaGoal = parseFloat(document.getElementById('overallGpaGoalInput').value);
+            const newStudyGoal = parseFloat(document.getElementById('weeklyStudyGoalInput').value);
+
+            if (isNaN(newGpaGoal) || newGpaGoal < 0 || newGpaGoal > 5.0) {
+                alertModal("Invalid WGPA Goal. Must be a number between 0 and 5.0.");
+                return;
+            }
+            if (isNaN(newStudyGoal) || newStudyGoal < 0) {
+                alertModal("Invalid Weekly Study Goal. Must be a positive number.");
+                return;
+            }
+
+            overallGpaGoal = newGpaGoal;
+            weeklyStudyGoal = newStudyGoal;
+
+            savePrivateData();
+            // Recalculations and rendering happen via onSnapshot
+            alertModal("Goals updated successfully!", 'success');
+        };
+
+        // Class CRUD
+        window.addClass = () => {
+            const name = document.getElementById('classNameInput').value.trim();
+            const grade = parseFloat(document.getElementById('currentGradeInput').value);
+            const goal = parseFloat(document.getElementById('goalGradeInput').value);
+            const level = document.getElementById('classLevelInput').value;
+            const credit = parseFloat(document.getElementById('creditWeightInput').value || 1.0);
+
+            if (!name || isNaN(grade) || grade < 0 || grade > 100) {
+                alertModal("Please enter a valid class name and grade (0-100).");
+                return;
+            }
+
+            // Default goal if not provided
+            const finalGoal = (!isNaN(goal) && goal >= 0 && goal <= 100) ? goal : 90;
+
+            const newClass = {
+                id: generateUniqueId(),
+                className: name,
+                currentGrade: grade,
+                goalGrade: finalGoal,
+                classLevel: level,
+                creditWeight: credit
+            };
+
+            classes.push(newClass);
+
+            // Award points for registering a course
+            updateAchievementPoints(5, 'Course Registration', `Registered new course: ${name}`);
+
+            savePrivateData();
+            setupRenderAndCalculations();
+
+            // Clear inputs
+            document.getElementById('classNameInput').value = '';
+            document.getElementById('currentGradeInput').value = '';
+            document.getElementById('goalGradeInput').value = '';
+            document.getElementById('creditWeightInput').value = '1.0';
+
+            alertModal("Class added and points awarded!", 'success');
+        };
+
+        window.removeClass = (id) => {
+            classes = classes.filter(c => c.id !== id);
+            savePrivateData();
+            updateAchievementPoints(-5, 'Maintenance', `Removed a course.`);
+        };
+
+        window.updateClassGrade = (id, newGrade) => {
+            const gradeFloat = parseFloat(newGrade);
+            if (isNaN(gradeFloat) || gradeFloat < 0 || gradeFloat > 100) {
+                alertModal("Invalid grade. Must be 0-100.");
+                return;
+            }
+
+            const clsIndex = classes.findIndex(c => c.id === id);
+            if (clsIndex !== -1) {
+                classes[clsIndex].currentGrade = gradeFloat;
+                savePrivateData();
+            }
+        };
+
+        // Assignment CRUD
+        window.addAssignment = () => {
+            const name = document.getElementById('assignmentNameInput').value.trim();
+            const className = document.getElementById('assignmentClassInput').value;
+            const dueDate = document.getElementById('assignmentDueDateInput').value;
+            const details = document.getElementById('assignmentDetailsInput').value.trim();
+
+            if (!name || !dueDate) {
+                alertModal("Please enter an Assignment Name and Due Date.");
+                return;
+            }
+
+            const newAssignment = {
+                id: generateUniqueId(),
+                name: name,
+                className: className || 'General',
+                dueDate: dueDate,
+                details: details,
+                completed: false,
+                addedDate: new Date().toISOString()
+            };
+
+            assignments.push(newAssignment);
+            savePrivateData();
+
+            // Clear inputs
+            document.getElementById('assignmentNameInput').value = '';
+            document.getElementById('assignmentClassInput').value = '';
+            document.getElementById('assignmentDueDateInput').value = '';
+            document.getElementById('assignmentDetailsInput').value = '';
+
+            updateAchievementPoints(3, 'Planning', `Added new assignment: ${name}`);
+            alertModal("Assignment added and points awarded!", 'success');
+        };
+
+        window.toggleAssignmentCompleted = (id) => {
+            const assign = assignments.find(a => a.id === id);
+            if (assign) {
+                const wasCompleted = assign.completed;
+                assign.completed = !wasCompleted;
+
+                if (assign.completed) {
+                    // Award points for completion, use assignment ID as sourceId
+                    updateAchievementPoints(
+                        10,
+                        'Completion',
+                        `Completed assignment: ${assign.name}`,
+                        `ASSIGNMENT_COMPLETION_${id}`
+                    );
+                } else {
+                    // Deduct points if undoing completion
+                    // First, remove the original award transaction (if it exists and has not been logged before)
+                    const transactionIndex = achievementTransactions.findIndex(t =>
+                        t.sourceId === `ASSIGNMENT_COMPLETION_${id}` && t.points === 10
+                    );
+
+                    if (transactionIndex !== -1) {
+                        // For simplicity, we just deduct the points from the total and remove the transaction log
+                        updateAchievementPoints(
+                            -10,
+                            'Undo',
+                            `Un-completed assignment: ${assign.name}`,
+                            null // Don't use sourceId for this reverse transaction
+                        );
+                        // Also remove the original +10 transaction from the private log
+                        achievementTransactions.splice(transactionIndex, 1);
+                    }
+
+                }
+                savePrivateData();
+            }
+        };
+
+        window.removeAssignment = (id) => {
+            assignments = assignments.filter(a => a.id !== id);
+            savePrivateData();
+        };
+
+        // Study Log CRUD
+        window.addStudyLog = () => {
+            const hours = parseFloat(document.getElementById('studyHoursInput').value);
+            const className = document.getElementById('studyClassInput').value;
+            const date = document.getElementById('studyDateInput').value;
+
+            if (isNaN(hours) || hours <= 0 || !date) {
+                alertModal("Please enter valid positive hours and a date.");
+                return;
+            }
+
+            const newLog = {
+                id: generateUniqueId(),
+                hours: hours,
+                className: className || 'General',
+                date: date,
+                loggedAt: new Date().toISOString()
+            };
+
+            studyLog.push(newLog);
+            savePrivateData();
+
+            // Clear inputs
+            document.getElementById('studyHoursInput').value = '';
+            document.getElementById('studyClassInput').value = '';
+            document.getElementById('studyDateInput').value = new Date().toISOString().split('T')[0];
+
+            // Achievement points are awarded automatically by checkAndAwardWeeklyPoints
+            alertModal("Study session logged!", 'success');
+        };
+
+
+        // --- MODAL/ALERT FUNCTION (Custom UI instead of alert()) ---
+        function alertModal(message, type = 'info') {
+            const modalEl = document.getElementById('custom-alert-modal');
+            const messageEl = document.getElementById('custom-alert-message');
+            const iconEl = document.getElementById('custom-alert-icon');
+
+            let bgColor = 'bg-blue-100 text-blue-800';
+            let iconSvg = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+
+            if (type === 'error') {
+                bgColor = 'bg-red-100 text-red-800';
+                iconSvg = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+            } else if (type === 'success') {
+                bgColor = 'bg-green-100 text-green-800';
+                iconSvg = `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>`;
+            }
+
+            modalEl.classList.remove('hidden');
+            modalEl.classList.remove('bg-red-100', 'bg-blue-100', 'bg-green-100', 'text-red-800', 'text-blue-800', 'text-green-800');
+            modalEl.classList.add(bgColor);
+
+            iconEl.innerHTML = iconSvg;
+            messageEl.textContent = message;
+
+            // Auto-hide after 3 seconds
+            setTimeout(() => {
+                modalEl.classList.add('hidden');
+            }, 3000);
+        }
+
+        // --- INIT CALL ---
+        // --- INIT CALL ---
+        // Since this is a module, it runs deferred (after HTML parsing).
+        // We can safely call initApp immediately, or wait for load to be sure resources are ready.
+
+        const startApp = () => {
+            console.log("Starting App...");
+            initApp();
+            const dateInput = document.getElementById('studyDateInput');
+            if (dateInput) {
+                dateInput.value = new Date().toISOString().split('T')[0];
+            }
+
+            // Force initial render of study tips
+            if (window.renderStudyTips) {
+                console.log("Forcing initial renderStudyTips");
+                window.renderStudyTips();
+            }
+        };
+
+        if (document.readyState === 'complete') {
+            startApp();
+        } else {
+            window.addEventListener('load', startApp);
+        }
+
+    </script>
+</head>
+
+<body class="p-4 sm:p-8 text-slate-800">
+    <div class="container mx-auto">
+        <header
+            class="mb-10 bg-gradient-to-br from-slate-900 to-blue-950 text-white p-8 rounded-2xl shadow-2xl border-b-4 border-gold-400 relative overflow-hidden">
+            <!-- Decorative Background Element -->
+            <div class="absolute top-0 right-0 -mt-10 -mr-10 w-64 h-64 bg-gold-400 opacity-10 rounded-full blur-3xl">
+            </div>
+
+            <div class="flex justify-between items-end relative z-10">
+                <div>
+                    <div class="flex items-center text-gold-400 mb-3">
+                        <svg class="w-12 h-12 mr-4 drop-shadow-md" fill="currentColor" viewBox="0 0 20 20"
+                            xmlns="http://www.w3.org/2000/svg">
+                            <path
+                                d="M10.394 2.08a1 1 0 00-.788 0l-7 3a1 1 0 000 1.84L5.25 8.051a.999.999 0 01.356-.257l4-1.714a1 1 0 11.788 1.838L7.667 9.088l1.94.831a1 1 0 00.787 0l7-3a1 1 0 000-1.838l-7-3zM3.31 9.397L5 10.12v4.102a8.969 8.969 0 00-1.05-.174 1 1 0 01-.89-.89 11.115 11.115 0 01.25-3.762zM9.3 16.573A9.026 9.026 0 007 14.935v-3.957l1.818.78a3 3 0 002.364 0l5.508-2.361a11.026 11.026 0 01.25 3.762 1 1 0 01-.89.89 8.968 8.968 0 00-5.35 2.524 1 1 0 01-1.4 0zM6 18a1 1 0 001-1v-2.065a8.935 8.935 0 00-2-.712V17a1 1 0 001 1z">
+                            </path>
+                        </svg>
+                        <span class="uppercase tracking-[0.2em] font-bold text-xs text-gold-200">Official Academic
+                            Record</span>
+                    </div>
+                    <h1 class="text-5xl font-black text-white leading-tight tracking-tight drop-shadow-sm serif">
+                        <span id="header-title-text">Collegiate Admissions Tracker</span>
+                    </h1>
+                    <p class="text-blue-200 mt-3 serif italic text-lg font-light">"Excellence is not an act, but a
+                        habit."</p>
+                </div>
+                <div class="flex space-x-4">
+                    <button onclick="openPointsInfo()"
+                        class="flex items-center px-5 py-2.5 bg-gold-500 hover:bg-gold-400 text-blue-950 rounded-lg transition-all duration-300 font-bold text-sm shadow-lg hover:shadow-xl transform hover:-translate-y-0.5">
+                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        Earn Points
+                    </button>
+                    <button onclick="openSettings()"
+                        class="bg-white/10 hover:bg-white/20 p-3 rounded-full backdrop-blur-sm transition-all duration-300 text-white border border-white/20 shadow-lg">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z">
+                            </path>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Points Info Modal -->
+        <div id="points-info-modal"
+            class="fixed inset-0 bg-blue-900 bg-opacity-80 hidden flex items-center justify-center z-50 backdrop-blur-sm">
+            <div class="bg-white p-8 rounded-xl shadow-2xl max-w-lg w-full mx-4 border-4 border-double border-blue-100">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-3xl font-black text-blue-900 serif">Achievement System</h2>
+                    <button onclick="closePointsInfo()" class="text-gray-400 hover:text-gray-600">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between p-3 bg-blue-50 rounded-lg border border-blue-100">
+                        <span class="font-bold text-blue-900">Weekly Study Goal Met</span>
+                        <span class="font-black text-amber-600 text-xl">+50 pts</span>
+                    </div>
+                    <div class="flex items-center justify-between p-3 bg-white rounded-lg border border-gray-100">
+                        <span class="font-medium text-gray-700">Complete Assignment</span>
+                        <span class="font-bold text-green-600">+10 pts</span>
+                    </div>
+                    <div class="flex items-center justify-between p-3 bg-white rounded-lg border border-gray-100">
+                        <span class="font-medium text-gray-700">Register New Course</span>
+                        <span class="font-bold text-blue-600">+5 pts</span>
+                    </div>
+                    <div class="flex items-center justify-between p-3 bg-white rounded-lg border border-gray-100">
+                        <span class="font-medium text-gray-700">Add New Assignment</span>
+                        <span class="font-bold text-blue-600">+3 pts</span>
+                    </div>
+                </div>
+
+                <div class="mt-8 text-center">
+                    <p class="text-sm text-gray-500 italic">"Points demonstrate your commitment to academic excellence."
+                    </p>
+                </div>
+
+                <!-- Study Skills Section (New) -->
+                <div class="mt-8 pt-6 border-t border-gray-200">
+                    <div class="bg-white p-6 rounded-xl shadow-lg border-t-4 border-indigo-600">
+                        <h3 class="text-xl font-bold text-gray-900 mb-4 serif">Study Skills & Exam Prep</h3>
+
+                        <div class="mb-4">
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Select
+                                Assessment Type</label>
+                            <select id="studySkillsInput" onchange="renderStudyTips()"
+                                class="w-full p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 bg-gray-50">
+                                <option value="general">General Study Habits</option>
+                                <option value="mcq">Multiple Choice Tests</option>
+                                <option value="essay">Essays & FRQs</option>
+                                <option value="math">Math & Problem Solving</option>
+                                <option value="research">Research Papers</option>
+                            </select>
+                        </div>
+
+                        <div class="bg-blue-50 rounded-lg p-4 border border-blue-100">
+                            <h4 class="font-bold text-blue-900 mb-2 text-sm uppercase">Top Strategies</h4>
+                            <ul id="study-tips-list" class="space-y-2">
+                                <!-- Tips will be rendered here -->
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings Modal -->
+        <div id="settings-modal"
+            class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50">
+            <div class="bg-white p-6 rounded-2xl shadow-2xl max-w-md w-full mx-4">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">Settings & Personalization</h2>
+
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Your Name</label>
+                        <input type="text" id="settingsNameInput" placeholder="Enter your name"
+                            class="w-full p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Theme Color</label>
+                        <select id="settingsThemeInput"
+                            class="w-full p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                            <option value="collegiate">Collegiate (Navy & Gold)</option>
+                            <option value="blue">Ocean Blue</option>
+                            <option value="purple">Royal Purple</option>
+                            <option value="emerald">Forest Emerald</option>
+                            <option value="rose">Vibrant Rose</option>
+                            <option value="amber">Warm Amber</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="mt-6 flex justify-end space-x-3">
+                    <button onclick="closeSettings()"
+                        class="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition">Cancel</button>
+                    <button onclick="saveSettings()"
+                        class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg shadow-md transition">Save
+                        Changes</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Custom Alert Modal -->
+        <div id="custom-alert-modal"
+            class="fixed top-4 right-4 p-4 rounded-xl shadow-lg flex items-center space-x-3 transition-opacity duration-300 hidden z-50">
+            <div id="custom-alert-icon"></div>
+            <p id="custom-alert-message" class="font-semibold"></p>
+        </div>
+
+        <!-- Main Grid Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- WGPA and Goals Card (Col 1) -->
+            <!-- WGPA and Goals Card (Col 1) -->
+            <div
+                class="lg:col-span-1 bg-white p-6 rounded-xl shadow-xl hover:shadow-2xl transition-all duration-300 h-fit border-t-4 border-blue-900 relative group">
+                <div class="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+                    <svg class="w-24 h-24 text-blue-900" fill="currentColor" viewBox="0 0 20 20">
+                        <path
+                            d="M10.394 2.08a1 1 0 00-.788 0l-7 3a1 1 0 000 1.84L5.25 8.051a.999.999 0 01.356-.257l4-1.714a1 1 0 11.788 1.838L7.667 9.088l1.94.831a1 1 0 00.787 0l7-3a1 1 0 000-1.838l-7-3zM3.31 9.397L5 10.12v4.102a8.969 8.969 0 00-1.05-.174 1 1 0 01-.89-.89 11.115 11.115 0 01.25-3.762zM9.3 16.573A9.026 9.026 0 007 14.935v-3.957l1.818.78a3 3 0 002.364 0l5.508-2.361a11.026 11.026 0 01.25 3.762 1 1 0 01-.89.89 8.968 8.968 0 00-5.35 2.524 1 1 0 01-1.4 0zM6 18a1 1 0 001-1v-2.065a8.935 8.935 0 00-2-.712V17a1 1 0 001 1z">
+                        </path>
+                    </svg>
+                </div>
+                <h2 class="text-2xl font-bold text-gray-900 mb-6 border-b border-gray-100 pb-2 serif tracking-tight">
+                    Weighted GPA</h2>
+
+                <div class="flex justify-between items-end mb-4">
+                    <div>
+                        <p class="text-xs uppercase tracking-wider text-gray-500 font-bold">Current WGPA</p>
+                        <p id="gpa-display-current"
+                            class="text-6xl font-black text-blue-900 transition-colors duration-300 serif">...</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-xs uppercase tracking-wider text-gray-500 font-bold">Target</p>
+                        <p id="gpa-display-goal" class="text-3xl font-bold text-gray-400 serif">...</p>
+                    </div>
+                </div>
+
+                <div id="gpa-status" class="mt-2 text-center text-sm font-bold p-2 rounded bg-gray-100 text-gray-700">
+                    Loading Status...</div>
+
+                <div class="mt-6 space-y-4">
+                    <h3 class="text-lg font-semibold text-gray-700">Set Performance Goals</h3>
+                    <div>
+                        <label for="overallGpaGoalInput" class="block text-xs font-medium text-gray-500">Overall WGPA
+                            Goal (Max 5.0)</label>
+                        <input type="number" id="overallGpaGoalInput" step="0.01" value="4.00"
+                            class="w-full mt-1 p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label for="weeklyStudyGoalInput" class="block text-xs font-medium text-gray-500">Weekly Study
+                            Hours Goal</label>
+                        <input type="number" id="weeklyStudyGoalInput" step="0.5" value="10.0"
+                            class="w-full mt-1 p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <button onclick="setGoals()"
+                        class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 rounded-lg transition duration-150 shadow-md shadow-blue-300/50">Save
+                        Goals</button>
+                </div>
+
+                <!-- Achievement Gauge (Integrated) -->
+                <div class="mt-8 pt-6 border-t border-gray-200">
+                    <h3 class="text-xl font-bold text-gray-900 mb-4 flex justify-between items-center serif">
+                        Achievement Points
+                        <span id="achievement-goal-badge"
+                            class="hidden text-xs font-extrabold px-3 py-1 rounded-full bg-yellow-400 text-blue-900 shadow-md border border-yellow-500">GOAL
+                            MET!</span>
+                    </h3>
+
+                    <div class="flex justify-center mb-4">
+                        <div class="relative w-40 h-40">
+                            <svg class="w-full h-full" viewBox="0 0 100 100">
+                                <!-- Background circle -->
+                                <circle cx="50" cy="50" r="40" fill="#f8fafc" stroke="#e2e8f0" stroke-width="6">
+                                </circle>
+                                <!-- Progress circle -->
+                                <circle class="progress-ring__circle" id="achievement-ring-progress" cx="50" cy="50"
+                                    r="40" fill="transparent" stroke-width="6" stroke-dasharray="251.327"
+                                    stroke-dashoffset="251.327" stroke-linecap="round"></circle>
+                            </svg>
+                            <div class="absolute inset-0 flex flex-col justify-center items-center">
+                                <span
+                                    class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Total</span>
+                                <span id="achievement-points-current"
+                                    class="text-4xl font-black text-blue-900 serif">0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="w-full bg-gray-200 rounded-full h-2">
+                        <div id="achievement-progress-bar"
+                            class="h-2 rounded-full bg-blue-600 transition-all duration-700 ease-out" style="width: 0%">
+                        </div>
+                    </div>
+                    <div class="flex justify-between text-xs font-medium mt-1 text-gray-500">
+                        <span>0</span>
+                        <span id="achievement-points-goal">1000</span>
+                    </div>
+                </div>
+
+                <!-- Study Skills Section (New) -->
+                <div class="mt-8 pt-6 border-t border-gray-200">
+                    <div
+                        class="bg-white p-6 rounded-xl shadow-xl hover:shadow-2xl transition-all duration-300 border-t-4 border-indigo-600">
+                        <h3 class="text-xl font-bold text-gray-900 mb-4 serif">Study Skills & Exam Prep</h3>
+
+                        <div class="mb-4">
+                            <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide mb-2">Select
+                                Assessment Type</label>
+                            <select id="studySkillsInput" onchange="renderStudyTips()"
+                                class="w-full p-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 bg-gray-50">
+                                <option value="general">General Study Habits</option>
+                                <option value="mcq">Multiple Choice Tests</option>
+                                <option value="essay">Essays & FRQs</option>
+                                <option value="math">Math & Problem Solving</option>
+                                <option value="research">Research Papers</option>
+                                <option value="language">Foreign Languages</option>
+                                <option value="science">Science & Labs</option>
+                                <option value="history">History & Social Studies</option>
+                                <option value="group">Group Projects</option>
+                                <option value="anxiety">Test Anxiety & Stress</option>
+                            </select>
+                        </div>
+
+                        <div class="bg-blue-50 rounded-lg p-4 border border-blue-100">
+                            <h4 class="font-bold text-blue-900 mb-2 text-sm uppercase">Top Strategies</h4>
+                            <ul id="study-tips-list" class="space-y-2">
+                                <!-- Tips will be rendered here -->
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Content Area (Col 2-3) -->
+            <div class="lg:col-span-2 space-y-6">
+
+                <!-- Class Management Section -->
+                <div
+                    class="bg-white p-6 rounded-xl shadow-xl hover:shadow-2xl transition-all duration-300 border-t-4 border-blue-900">
+                    <h2 class="text-xl font-bold text-gray-900 mb-4 serif">Course Registration & Grades</h2>
+                    <div
+                        class="grid grid-cols-1 sm:grid-cols-5 gap-3 mb-6 p-4 border border-gray-200 rounded-lg bg-gray-50">
+                        <input type="text" id="classNameInput" placeholder="Course Name (e.g., Calculus)"
+                            class="sm:col-span-2 p-2 border rounded-lg">
+                        <input type="number" id="currentGradeInput" placeholder="Current Grade (%)" min="0" max="100"
+                            class="p-2 border rounded-lg">
+                        <input type="number" id="goalGradeInput" placeholder="Goal Grade (%)" min="0" max="100"
+                            class="p-2 border rounded-lg">
+                        <select id="classLevelInput" class="p-2 border rounded-lg">
+                            <option value="Standard">Standard</option>
+                            <option value="Honors">Honors</option>
+                            <option value="AP/IB">AP/IB (+$1.0 WGPA)</option>
+                        </select>
+                        <input type="number" id="creditWeightInput" placeholder="Credits (e.g., 1.0)" step="0.5"
+                            value="1.0" min="0.5" class="p-2 border rounded-lg">
+                        <button onclick="addClass()"
+                            class="sm:col-span-5 md:col-span-1 bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 rounded-lg transition duration-150 shadow-sm">Add
+                            Course</button>
+                    </div>
+
+                    <!-- List of Registered Classes -->
+                    <div id="classes-container" class="space-y-3">
+                        <!-- Classes will be rendered here -->
+                    </div>
+                </div>
+
+                <!-- Assignment Tracker Section -->
+                <div
+                    class="bg-white p-6 rounded-xl shadow-xl hover:shadow-2xl transition-all duration-300 border-t-4 border-teal-700">
+                    <h2 class="text-xl font-bold text-gray-900 mb-4 serif">Assignment & Task Manager</h2>
+                    <div
+                        class="grid grid-cols-1 sm:grid-cols-6 gap-3 mb-6 p-4 border border-gray-200 rounded-lg bg-gray-50">
+                        <input type="text" id="assignmentNameInput" placeholder="Task Name (e.g., Essay Draft)"
+                            class="sm:col-span-2 p-2 border rounded-lg">
+                        <select id="assignmentClassInput" class="class-dropdown p-2 border rounded-lg sm:col-span-1">
+                            <option value="">(Optional) Select Class</option>
+                        </select>
+                        <input type="date" id="assignmentDueDateInput" class="p-2 border rounded-lg sm:col-span-1">
+                        <input type="text" id="assignmentDetailsInput" placeholder="Details (Optional)"
+                            class="sm:col-span-2 p-2 border rounded-lg">
+                        <button onclick="addAssignment()"
+                            class="sm:col-span-6 bg-teal-500 hover:bg-teal-600 text-white font-bold py-2 rounded-lg transition duration-150 shadow-sm">Add
+                            Task</button>
+                    </div>
+
+                    <!-- List of Assignments -->
+                    <div id="assignments-container" class="space-y-3">
+                        <!-- Assignments will be rendered here -->
+                    </div>
+                </div>
+
+                <!-- Study & Achievement Section -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+                    <!-- Weekly Study Log -->
+                    <div
+                        class="bg-white p-6 rounded-xl shadow-xl hover:shadow-2xl transition-all duration-300 border-t-4 border-amber-600">
+                        <h2 class="text-xl font-bold text-gray-900 mb-4 serif">Weekly Study Log</h2>
+                        <div class="p-4 border border-amber-100 rounded-lg bg-amber-50 mb-4">
+                            <div class="flex justify-between items-center text-sm font-semibold">
+                                <span class="text-amber-900">Studied This Week:</span>
+                                <span class="text-lg text-amber-700 font-extrabold"><span
+                                        id="weekly-study-hours">0.0</span> / <span id="weekly-study-goal">0.0</span>
+                                    hours</span>
+                            </div>
+                            <div class="w-full bg-gray-200 rounded-full h-1.5 mt-2">
+                                <div id="study-progress-bar"
+                                    class="h-1.5 rounded-full bg-yellow-500 transition-all duration-500 ease-out"
+                                    style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 gap-2 mb-4">
+                            <input type="number" id="studyHoursInput" placeholder="Hours" step="0.1" min="0.1"
+                                class="col-span-1 p-2 border rounded-lg">
+                            <select id="studyClassInput" class="class-dropdown col-span-2 p-2 border rounded-lg">
+                                <option value="">(Optional) Select Class</option>
+                            </select>
+                            <input type="date" id="studyDateInput" class="col-span-3 p-2 border rounded-lg">
+                            <button onclick="addStudyLog()"
+                                class="col-span-3 bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-2 rounded-lg transition duration-150 shadow-sm">Log
+                                Study Time</button>
+                        </div>
+
+                        <h3 class="font-semibold text-gray-700 mt-4 border-t pt-3">Recent Logs</h3>
+                        <div id="study-log-container" class="divide-y divide-gray-100">
+                            <!-- Study logs will be rendered here -->
+                        </div>
+                    </div>
+
+                    <!-- Achievement History -->
+                    <div
+                        class="bg-white p-6 rounded-xl shadow-xl hover:shadow-2xl transition-all duration-300 border-t-4 border-gray-400">
+                        <h2 class="text-xl font-bold text-gray-900 mb-4 serif">Achievement History</h2>
+                        <div id="achievement-log-container" class="divide-y divide-gray-100">
+                            <!-- Achievement transactions will be rendered here -->
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+</body>
+
+</html>
